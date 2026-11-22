@@ -10,16 +10,12 @@ permissions:
 jobs:
   hassfest:
     name: Hassfest
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
+    uses: pschmitt/ci-workflows/.github/workflows/home-assistant-hassfest.yaml@main
   ruff:
     name: Ruff
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pschmitt/ci-workflows/.github/actions/homeassistant-ruff-v5@main
+    uses: pschmitt/ci-workflows/.github/workflows/home-assistant-ruff.yaml@main
+    with:
+      uv-v5: true
   test:
     name: Unit Tests
     runs-on: ubuntu-latest
