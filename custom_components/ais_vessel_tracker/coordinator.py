@@ -31,6 +31,7 @@ _VESSEL_FINDER_NO_PHOTO = re.compile(
     re.IGNORECASE,
 )
 _MARINE_TRAFFIC_VESSEL_ID = re.compile(r"/shipid:(\d+)", re.IGNORECASE)
+_MARINE_TRAFFIC_SEARCH = "https://www.marinetraffic.com/en/search/searchAsset"
 _RETRY_INTERVAL = timedelta(minutes=5)
 _PHOTO_STORE_VERSION = 1
 
@@ -50,6 +51,21 @@ def _search_photo_candidate(search_html: str, searxng_url: str) -> tuple[str, st
                 return proxy_url, "MarineTraffic"
             if "static.vesselfinder.net/ship-photo/" in image_url:
                 return proxy_url, "VesselFinder"
+    return None
+
+
+def _marine_traffic_search_id(results: object, mmsi: str) -> str | None:
+    """Return the shipid of the vessel matching an MMSI in MarineTraffic search."""
+    if not isinstance(results, list):
+        return None
+    for result in results:
+        if (
+            isinstance(result, dict)
+            and result.get("type") == "Vessel"
+            and str(result.get("value")) == mmsi
+            and str(result.get("id", "")).isdigit()
+        ):
+            return str(result["id"])
     return None
 
 
@@ -570,6 +586,27 @@ class VesselPhotoCoordinator:
                     "SearXNG photo lookup is disabled for %s; trying direct provider fallbacks",
                     mmsi,
                 )
+
+            if not self._marine_traffic_vessel_id and mmsi:
+                # MarineTraffic links need its internal shipid; ask its search.
+                try:
+                    async with self.session.get(
+                        _MARINE_TRAFFIC_SEARCH,
+                        params={"what": "vessel", "term": mmsi},
+                        headers={
+                            "Accept": "application/json",
+                            "User-Agent": "Home Assistant AIS vessel photo lookup",
+                        },
+                        timeout=15,
+                    ) as response:
+                        response.raise_for_status()
+                        results = await response.json(content_type=None)
+                    marine_vessel_id = _marine_traffic_search_id(results, mmsi)
+                    if marine_vessel_id:
+                        self._marine_traffic_vessel_id = marine_vessel_id
+                        self.tracker.set_marine_traffic_vessel_id(mmsi, marine_vessel_id)
+                except (TimeoutError, ClientError, ValueError) as err:
+                    _LOGGER.debug("MarineTraffic shipid lookup failed for %s: %s", mmsi, err)
 
             if photo_url is None:
                 if details_url:

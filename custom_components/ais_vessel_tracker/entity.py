@@ -20,19 +20,14 @@ def vessel_finder_url(mmsi: object) -> str | None:
 def marine_traffic_url(vessel_id: object, mmsi: object = None) -> str | None:
     """Return the MarineTraffic details URL for a vessel.
 
-    Prefers the internal shipid (resolved via a search lookup) since that is
-    MarineTraffic's canonical link, but falls back to their MMSI-based deep
-    link so the attribute is still populated before that lookup succeeds.
+    MarineTraffic only resolves its internal shipid; MMSI deep links redirect
+    to the home page. Without a resolved shipid there is no link.
     """
+    del mmsi  # Kept for callers; MarineTraffic no longer accepts MMSI links.
     value = str(vessel_id).strip() if vessel_id is not None else ""
     if value.isdigit():
         return f"https://www.marinetraffic.com/en/ais/details/ships/shipid:{value}"
-    mmsi_value = str(mmsi).strip() if mmsi is not None else ""
-    return (
-        f"https://www.marinetraffic.com/en/ais/details/ships/mmsi:{mmsi_value}"
-        if mmsi_value.isdigit()
-        else None
-    )
+    return None
 
 
 def remove_legacy_entities(hass: HomeAssistant, entry: ConfigEntry, unique_ids: set[str]) -> None:

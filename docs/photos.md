@@ -20,6 +20,7 @@ without immediately fetching replacements. The next last-vessel change or
 new map entity may start another lookup.
 
 Attributes include the original photo source URL, provider, photographer and
-credit page when available. VesselFinder links use an MMSI; a MarineTraffic
-link is only exposed if its separate internal ship ID was found. A cached
-ship ID can keep that link available after a restart.
+credit page when available. VesselFinder links use an MMSI. MarineTraffic
+only resolves its internal ship ID, so its link is exposed once that ID is
+found through SearXNG results or MarineTraffic's own vessel search. A
+cached ship ID keeps the link available after a restart.
