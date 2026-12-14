@@ -37,6 +37,25 @@ copy `custom_components/ais_vessel_tracker/` into Home Assistant's
 | [Areas and entities](docs/areas-and-entities.md) | Zones, retention, events and counters |
 | [Vessel photos](docs/photos.md) | Lookup, cache and refresh actions |
 
+## Nix
+
+The flake packages the integration for NixOS. Add it to
+`services.home-assistant.customComponents`:
+
+```nix
+{
+  inputs.ais-vessel-tracker.url = "github:pschmitt/homeassistant-ais-vessel-tracker";
+
+  # in a NixOS module
+  services.home-assistant.customComponents = [
+    inputs.ais-vessel-tracker.packages.${pkgs.stdenv.hostPlatform.system}.ais_vessel_tracker
+  ];
+}
+```
+
+Or apply `inputs.ais-vessel-tracker.overlays.default` and use
+`pkgs.home-assistant-custom-components.ais_vessel_tracker`.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE). Integration branding lives under
