@@ -146,18 +146,45 @@ def parse_aisstream_message(message: dict[str, Any]) -> AisObservation | None:
     )
 
 
+def _aishub_header(text: str) -> dict[str, Any] | None:
+    """Return the header of an AISHub response whose record list is not valid JSON.
+
+    For an area without vessels, AISHub answers `[{..., "RECORDS": 0}, [,{...}]]`:
+    a stray comma and a vessel from somewhere else.
+    """
+    start = text.find("{")
+    if start < 0 or text[:start].strip() != "[":
+        return None
+    try:
+        header, _ = json.JSONDecoder().raw_decode(text, start)
+    except json.JSONDecodeError:
+        return None
+    return header
+
+
 def parse_aishub_response(payload: Any) -> list[AisObservation] | None:
     """Parse one AISHub human-readable JSON response."""
     if isinstance(payload, (str, bytes, bytearray)):
         try:
-            payload = json.loads(payload)
-        except (TypeError, UnicodeDecodeError, json.JSONDecodeError):
+            text = payload if isinstance(payload, str) else payload.decode()
+        except UnicodeDecodeError:
             return None
-    if not isinstance(payload, list) or len(payload) < 2:
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError:
+            header = _aishub_header(text)
+            if header is None or header.get("RECORDS") != 0:
+                return None
+            payload = [header]
+    if not isinstance(payload, list) or not payload:
         return None
-    header, records = payload[0], payload[1]
+    header = payload[0]
     if not isinstance(header, dict) or header.get("ERROR") is True:
         return None
+    if header.get("RECORDS") == 0:
+        # Any record that still follows is not in the requested area.
+        return []
+    records = payload[1] if len(payload) > 1 else None
     if not isinstance(records, list):
         return None
 

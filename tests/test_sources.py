@@ -216,6 +216,30 @@ class SourceParserTest(unittest.TestCase):
         self.assertIsNone(observations[0].speed_knots)
         self.assertIsNone(observations[0].heading)
 
+    def test_aishub_area_without_vessels_is_empty(self) -> None:
+        header = '{"ERROR":false,"FORMAT":"HUMAN","RECORDS":0}'
+        stray = '{"MMSI":312010443,"LONGITUDE":13.1607,"LATITUDE":38.708}'
+        for body in (
+            f"[{header},[,{stray}]]",
+            f"[{header},[{stray}]]",
+            f"[{header},[]]",
+            f"[{header}]",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(sources.parse_aishub_response(body), [])
+
+    def test_aishub_broken_or_rejected_responses_are_invalid(self) -> None:
+        for body in (
+            '[{"ERROR":false,"RECORDS":2},[,{"MMSI":211234567}]]',
+            '[{"ERROR":true,"ERROR_MESSAGE":"Too frequent requests!"}]',
+            '[{"ERROR":false,"RECORDS":',
+            "<html>[{</html>",
+            "",
+            "[]",
+        ):
+            with self.subTest(body=body):
+                self.assertIsNone(sources.parse_aishub_response(body))
+
 
 if __name__ == "__main__":
     unittest.main()

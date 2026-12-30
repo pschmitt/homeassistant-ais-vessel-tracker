@@ -460,7 +460,7 @@ class AisTrackerCoordinator:
         async with self.session.get(_AISHUB_URL, params=params, timeout=30) as response:
             if response.status != 200:
                 raise RuntimeError(f"HTTP {response.status}")
-            payload = await response.json(content_type=None)
+            payload = await response.text()
         observations = parse_aishub_response(payload)
         if observations is None:
             raise RuntimeError("invalid or rejected API response")
