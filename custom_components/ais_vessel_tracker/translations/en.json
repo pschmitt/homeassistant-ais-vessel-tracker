@@ -5,16 +5,12 @@
         "title": "AIS Vessel Tracker",
         "description": "Track vessels in one or more areas and optionally search SearXNG for photos.",
         "data": {
-          "aisstream_enabled": "Enable AISStream source",
-          "api_key": "AISStream API key",
           "local_mqtt_enabled": "Enable local AIS-catcher MQTT source",
           "local_mqtt_topic": "AIS-catcher MQTT topic",
           "include_non_vessel_stations": "Include base stations, aids to navigation, and SAR aircraft",
           "aishub_enabled": "Enable AISHub source",
           "aishub_username": "AISHub username/API key",
           "enable_map_entities": "Create map vessel entities",
-          "include_class_b": "Include Class B transponders",
-          "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
           "map_timeout_minutes": "Map vessel timeout (minutes)",
           "max_map_entities": "Maximum active vessel entities",
           "searxng_url": "SearXNG URL (optional)",
@@ -37,8 +33,7 @@
       }
     },
     "error": {
-      "invalid_api_key": "Enter an AISStream API key.",
-      "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
+      "no_sources": "Enable local AIS-catcher MQTT or AISHub.",
       "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
       "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
       "invalid_url": "Enter a valid HTTP or HTTPS URL.",
@@ -56,7 +51,6 @@
         "description": "Choose shared settings or manage tracking areas.",
         "menu_options": {
           "general": "General settings",
-          "aisstream": "AISStream source",
           "local_mqtt": "Local AIS-catcher MQTT source",
           "aishub": "AISHub source",
           "areas": "Manage tracking areas",
@@ -68,21 +62,11 @@
         "description": "Settings shared by all tracking areas.",
         "data": {
           "enable_map_entities": "Create map vessel entities",
-          "include_class_b": "Include Class B transponders",
-          "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
           "map_timeout_minutes": "Map vessel timeout (minutes)",
           "max_map_entities": "Maximum active vessel entities",
           "searxng_url": "SearXNG URL (optional)",
           "searxng_username": "HTTP Basic Auth username for SearXNG (optional)",
           "searxng_password": "HTTP Basic Auth password for SearXNG (leave blank to keep it)"
-        }
-      },
-      "aisstream": {
-        "title": "AISStream source",
-        "description": "Use the AISStream cloud feed as an AIS data source.",
-        "data": {
-          "aisstream_enabled": "Enable AISStream source",
-          "api_key": "AISStream API key (leave blank to keep it)"
         }
       },
       "local_mqtt": {
@@ -133,8 +117,7 @@
       }
     },
     "error": {
-      "invalid_api_key": "Enter an AISStream API key.",
-      "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
+      "no_sources": "Enable local AIS-catcher MQTT or AISHub.",
       "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
       "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
       "invalid_url": "Enter a valid HTTP or HTTPS URL.",
@@ -163,24 +146,20 @@
     }
   },
   "issues": {
-    "ais_authentication": {
-      "title": "AISStream authentication failed",
+    "no_sources": {
+      "title": "AIS Vessel Tracker has no AIS source",
       "fix_flow": {
         "step": {
           "configure": {
-            "title": "Fix AIS Vessel Tracker credentials",
-            "description": "Enter a valid AISStream API key and check the tracking settings.",
+            "title": "Choose an AIS source",
+            "description": "AISStream closed at the end of 2026 and is no longer supported. Enable local AIS-catcher MQTT or AISHub to keep tracking vessels.",
             "data": {
               "enable_map_entities": "Create map vessel entities",
-              "include_class_b": "Include Class B transponders",
-              "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
               "map_timeout_minutes": "Map vessel timeout (minutes)",
               "max_map_entities": "Maximum active vessel entities",
               "searxng_url": "SearXNG URL (optional)",
               "searxng_username": "HTTP Basic Auth username for SearXNG (optional)",
               "searxng_password": "HTTP Basic Auth password for SearXNG (optional)",
-              "aisstream_enabled": "Enable AISStream source",
-              "api_key": "AISStream API key",
               "local_mqtt_enabled": "Enable local AIS-catcher MQTT source",
               "local_mqtt_topic": "AIS-catcher MQTT topic",
               "include_non_vessel_stations": "Include base stations, aids to navigation, and SAR aircraft",
@@ -193,46 +172,7 @@
           "entry_not_found": "The AIS Vessel Tracker config entry no longer exists."
         },
         "error": {
-          "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
-          "invalid_api_key": "Enter an AISStream API key.",
-          "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
-          "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
-          "invalid_url": "Enter a valid HTTP or HTTPS URL."
-        }
-      }
-    },
-    "ais_connection": {
-      "title": "The AISStream subscription could not be established",
-      "fix_flow": {
-        "step": {
-          "configure": {
-            "title": "Fix AIS Vessel Tracker connection",
-            "description": "Check the AISStream API key and tracking settings, then try again.",
-            "data": {
-              "enable_map_entities": "Create map vessel entities",
-              "include_class_b": "Include Class B transponders",
-              "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
-              "map_timeout_minutes": "Map vessel timeout (minutes)",
-              "max_map_entities": "Maximum active vessel entities",
-              "searxng_url": "SearXNG URL (optional)",
-              "searxng_username": "HTTP Basic Auth username for SearXNG (optional)",
-              "searxng_password": "HTTP Basic Auth password for SearXNG (optional)",
-              "aisstream_enabled": "Enable AISStream source",
-              "api_key": "AISStream API key",
-              "local_mqtt_enabled": "Enable local AIS-catcher MQTT source",
-              "local_mqtt_topic": "AIS-catcher MQTT topic",
-              "include_non_vessel_stations": "Include base stations, aids to navigation, and SAR aircraft",
-              "aishub_enabled": "Enable AISHub source",
-              "aishub_username": "AISHub username/API key"
-            }
-          }
-        },
-        "abort": {
-          "entry_not_found": "The AIS Vessel Tracker config entry no longer exists."
-        },
-        "error": {
-          "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
-          "invalid_api_key": "Enter an AISStream API key.",
+          "no_sources": "Enable local AIS-catcher MQTT or AISHub.",
           "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
           "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
           "invalid_url": "Enter a valid HTTP or HTTPS URL."
@@ -248,15 +188,11 @@
             "description": "{source} reported: {error}. Check its settings, then try again.",
             "data": {
               "enable_map_entities": "Create map vessel entities",
-              "include_class_b": "Include Class B transponders",
-              "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
               "map_timeout_minutes": "Map vessel timeout (minutes)",
               "max_map_entities": "Maximum active vessel entities",
               "searxng_url": "SearXNG URL (optional)",
               "searxng_username": "HTTP Basic Auth username for SearXNG (optional)",
               "searxng_password": "HTTP Basic Auth password for SearXNG (optional)",
-              "aisstream_enabled": "Enable AISStream source",
-              "api_key": "AISStream API key",
               "local_mqtt_enabled": "Enable local AIS-catcher MQTT source",
               "local_mqtt_topic": "AIS-catcher MQTT topic",
               "include_non_vessel_stations": "Include base stations, aids to navigation, and SAR aircraft",
@@ -269,8 +205,7 @@
           "entry_not_found": "The AIS Vessel Tracker config entry no longer exists."
         },
         "error": {
-          "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
-          "invalid_api_key": "Enter an AISStream API key.",
+          "no_sources": "Enable local AIS-catcher MQTT or AISHub.",
           "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
           "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
           "invalid_url": "Enter a valid HTTP or HTTPS URL."
@@ -286,15 +221,11 @@
             "description": "Enter a valid SearXNG URL or leave it empty to disable photo lookups.",
             "data": {
               "enable_map_entities": "Create map vessel entities",
-              "include_class_b": "Include Class B transponders",
-              "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
               "map_timeout_minutes": "Map vessel timeout (minutes)",
               "max_map_entities": "Maximum active vessel entities",
               "searxng_url": "SearXNG URL (optional)",
               "searxng_username": "HTTP Basic Auth username for SearXNG (optional)",
               "searxng_password": "HTTP Basic Auth password for SearXNG (optional)",
-              "aisstream_enabled": "Enable AISStream source",
-              "api_key": "AISStream API key",
               "local_mqtt_enabled": "Enable local AIS-catcher MQTT source",
               "local_mqtt_topic": "AIS-catcher MQTT topic",
               "include_non_vessel_stations": "Include base stations, aids to navigation, and SAR aircraft",
@@ -307,8 +238,7 @@
           "entry_not_found": "The AIS Vessel Tracker config entry no longer exists."
         },
         "error": {
-          "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
-          "invalid_api_key": "Enter an AISStream API key.",
+          "no_sources": "Enable local AIS-catcher MQTT or AISHub.",
           "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
           "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
           "invalid_url": "Enter a valid HTTP or HTTPS URL."
@@ -324,15 +254,11 @@
             "description": "Check the HTTP Basic Auth credentials for SearXNG, or leave the URL empty to disable photo lookups.",
             "data": {
               "enable_map_entities": "Create map vessel entities",
-              "include_class_b": "Include Class B transponders",
-              "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
               "map_timeout_minutes": "Map vessel timeout (minutes)",
               "max_map_entities": "Maximum active vessel entities",
               "searxng_url": "SearXNG URL (optional)",
               "searxng_username": "HTTP Basic Auth username for SearXNG (optional)",
               "searxng_password": "HTTP Basic Auth password for SearXNG (optional)",
-              "aisstream_enabled": "Enable AISStream source",
-              "api_key": "AISStream API key",
               "local_mqtt_enabled": "Enable local AIS-catcher MQTT source",
               "local_mqtt_topic": "AIS-catcher MQTT topic",
               "include_non_vessel_stations": "Include base stations, aids to navigation, and SAR aircraft",
@@ -345,8 +271,7 @@
           "entry_not_found": "The AIS Vessel Tracker config entry no longer exists."
         },
         "error": {
-          "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
-          "invalid_api_key": "Enter an AISStream API key.",
+          "no_sources": "Enable local AIS-catcher MQTT or AISHub.",
           "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
           "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
           "invalid_url": "Enter a valid HTTP or HTTPS URL."
@@ -362,15 +287,11 @@
             "description": "Check the SearXNG URL, or leave it empty to disable photo lookups.",
             "data": {
               "enable_map_entities": "Create map vessel entities",
-              "include_class_b": "Include Class B transponders",
-              "vessel_watchlist": "MMSI watchlist (comma-separated, optional)",
               "map_timeout_minutes": "Map vessel timeout (minutes)",
               "max_map_entities": "Maximum active vessel entities",
               "searxng_url": "SearXNG URL (optional)",
               "searxng_username": "HTTP Basic Auth username for SearXNG (optional)",
               "searxng_password": "HTTP Basic Auth password for SearXNG (optional)",
-              "aisstream_enabled": "Enable AISStream source",
-              "api_key": "AISStream API key",
               "local_mqtt_enabled": "Enable local AIS-catcher MQTT source",
               "local_mqtt_topic": "AIS-catcher MQTT topic",
               "include_non_vessel_stations": "Include base stations, aids to navigation, and SAR aircraft",
@@ -383,8 +304,7 @@
           "entry_not_found": "The AIS Vessel Tracker config entry no longer exists."
         },
         "error": {
-          "no_sources": "Enable AISStream, local AIS-catcher MQTT, or AISHub.",
-          "invalid_api_key": "Enter an AISStream API key.",
+          "no_sources": "Enable local AIS-catcher MQTT or AISHub.",
           "invalid_mqtt_topic": "Enter a valid MQTT subscription topic.",
           "invalid_aishub_credentials": "Enter an AISHub username/API key when the source is enabled.",
           "invalid_url": "Enter a valid HTTP or HTTPS URL."

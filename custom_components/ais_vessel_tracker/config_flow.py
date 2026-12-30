@@ -24,13 +24,10 @@ from .areas import area_form_defaults, area_from_form, configured_areas
 from .const import (
     CONF_AISHUB_ENABLED,
     CONF_AISHUB_USERNAME,
-    CONF_AISSTREAM_ENABLED,
-    CONF_API_KEY,
     CONF_AREA_COUNT,
     CONF_AREA_NAME,
     CONF_AREAS,
     CONF_ENABLE_MAP_ENTITIES,
-    CONF_INCLUDE_CLASS_B,
     CONF_INCLUDE_NON_VESSEL_STATIONS,
     CONF_LOCAL_MQTT_ENABLED,
     CONF_LOCAL_MQTT_TOPIC,
@@ -40,7 +37,6 @@ from .const import (
     CONF_SEARXNG_PASSWORD,
     CONF_SEARXNG_URL,
     CONF_SEARXNG_USERNAME,
-    CONF_VESSEL_WATCHLIST,
     CONF_ZONE_ENTITY,
     DOMAIN,
 )
@@ -62,7 +58,6 @@ def _normalize_url(value: str) -> str:
 def _common_schema(
     defaults: dict[str, Any] | None = None,
     *,
-    api_key_required: bool,
     include_area_count: bool = True,
     include_sources: bool = True,
 ) -> vol.Schema:
@@ -70,8 +65,6 @@ def _common_schema(
     defaults = defaults or {}
     schema: dict[Any, Any] = {
         vol.Required(CONF_ENABLE_MAP_ENTITIES, default=True): BooleanSelector(),
-        vol.Required(CONF_INCLUDE_CLASS_B, default=True): BooleanSelector(),
-        vol.Optional(CONF_VESSEL_WATCHLIST, default=""): TextSelector(),
         vol.Required(CONF_MAP_TIMEOUT_MINUTES, default=30): NumberSelector(
             NumberSelectorConfig(min=5, max=1440, step=1)
         ),
@@ -87,21 +80,6 @@ def _common_schema(
     if include_sources:
         schema.update(
             {
-                vol.Required(
-                    CONF_AISSTREAM_ENABLED,
-                    default=defaults.get(CONF_AISSTREAM_ENABLED, True),
-                ): BooleanSelector(),
-                (
-                    data_entry_flow.Required(
-                        CONF_API_KEY, visible={"field": CONF_AISSTREAM_ENABLED, "value": True}
-                    )
-                    if api_key_required
-                    else data_entry_flow.Optional(
-                        CONF_API_KEY,
-                        default=defaults.get(CONF_API_KEY, ""),
-                        visible={"field": CONF_AISSTREAM_ENABLED, "value": True},
-                    )
-                ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
                 vol.Required(
                     CONF_LOCAL_MQTT_ENABLED,
                     default=defaults.get(CONF_LOCAL_MQTT_ENABLED, True),
@@ -132,24 +110,6 @@ def _common_schema(
             NumberSelector(NumberSelectorConfig(min=1, max=_MAX_AREAS, step=1, mode="slider"))
         )
     return vol.Schema(schema)
-
-
-def _aisstream_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
-    """Return the AISStream source settings schema."""
-    defaults = defaults or {}
-    return vol.Schema(
-        {
-            vol.Required(
-                CONF_AISSTREAM_ENABLED,
-                default=defaults.get(CONF_AISSTREAM_ENABLED, True),
-            ): BooleanSelector(),
-            data_entry_flow.Optional(
-                CONF_API_KEY,
-                default=defaults.get(CONF_API_KEY, ""),
-                visible={"field": CONF_AISSTREAM_ENABLED, "value": True},
-            ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
-        }
-    )
 
 
 def _local_mqtt_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
@@ -232,14 +192,10 @@ def _area_schema(defaults: dict[str, Any] | None = None, hass: Any = None) -> vo
 
 def _validate_common_input(user_input: dict[str, Any]) -> str | None:
     """Validate settings that selectors cannot express."""
-    api_key = str(user_input.get(CONF_API_KEY, "")).strip()
-    aisstream_enabled = user_input.get(CONF_AISSTREAM_ENABLED, True)
     local_mqtt_enabled = user_input.get(CONF_LOCAL_MQTT_ENABLED, False)
     aishub_enabled = user_input.get(CONF_AISHUB_ENABLED, False)
-    if not aisstream_enabled and not local_mqtt_enabled and not aishub_enabled:
+    if not local_mqtt_enabled and not aishub_enabled:
         return "no_sources"
-    if aisstream_enabled and (not api_key or set(api_key) == {"*"}):
-        return "invalid_api_key"
     topic = str(user_input.get(CONF_LOCAL_MQTT_TOPIC, "")).strip()
     if local_mqtt_enabled and not _valid_mqtt_subscription(topic):
         return "invalid_mqtt_topic"
@@ -295,11 +251,6 @@ def _clean_common_input(
         cleaned[CONF_AISHUB_USERNAME] = str(cleaned.get(CONF_AISHUB_USERNAME, "")).strip()
     if not cleaned.get(CONF_SEARXNG_PASSWORD):
         cleaned.pop(CONF_SEARXNG_PASSWORD, None)
-    cleaned[CONF_VESSEL_WATCHLIST] = ",".join(
-        item.strip()
-        for item in str(cleaned.get(CONF_VESSEL_WATCHLIST, "")).split(",")
-        if item.strip()
-    )
     return cleaned
 
 
@@ -308,7 +259,6 @@ def _data_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     """Return the options-compatible common settings schema."""
     return _common_schema(
         defaults,
-        api_key_required=False,
         include_area_count=False,
         include_sources=True,
     )
@@ -362,7 +312,7 @@ class _AreaFlowMixin:
 class AisVesselTrackerConfigFlow(_AreaFlowMixin, config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for AIS Vessel Tracker."""
 
-    VERSION = 4
+    VERSION = 5
 
     @staticmethod
     @callback
@@ -393,7 +343,7 @@ class AisVesselTrackerConfigFlow(_AreaFlowMixin, config_entries.ConfigFlow, doma
 
         return self.async_show_form(
             step_id="user",
-            data_schema=_common_schema({CONF_AREA_COUNT: 1}, api_key_required=False),
+            data_schema=_common_schema({CONF_AREA_COUNT: 1}),
             errors=errors,
         )
 
@@ -429,7 +379,6 @@ class AisVesselTrackerOptionsFlow(_AreaFlowMixin, OptionsFlowWithReload):
             step_id="init",
             menu_options=[
                 "general",
-                "aisstream",
                 "local_mqtt",
                 "aishub",
                 "areas",
@@ -453,8 +402,6 @@ class AisVesselTrackerOptionsFlow(_AreaFlowMixin, OptionsFlowWithReload):
                 return await self.async_step_init()
 
         suggested = dict(self._pending_settings)
-        suggested.pop(CONF_AISSTREAM_ENABLED, None)
-        suggested.pop(CONF_API_KEY, None)
         suggested.pop(CONF_LOCAL_MQTT_ENABLED, None)
         suggested.pop(CONF_LOCAL_MQTT_TOPIC, None)
         suggested.pop(CONF_AISHUB_ENABLED, None)
@@ -464,35 +411,10 @@ class AisVesselTrackerOptionsFlow(_AreaFlowMixin, OptionsFlowWithReload):
             step_id="general",
             data_schema=self.add_suggested_values_to_schema(
                 _common_schema(
-                    api_key_required=False,
                     include_area_count=False,
                     include_sources=False,
                 ),
                 suggested,
-            ),
-            errors=errors,
-        )
-
-    async def async_step_aisstream(self, user_input: dict[str, Any] | None = None):
-        """Manage the AISStream source settings."""
-        self._initialize_pending()
-        errors: dict[str, str] = {}
-        if user_input is not None:
-            candidate = {**self._pending_settings, **user_input}
-            api_key = str(user_input.get(CONF_API_KEY, "")).strip()
-            candidate[CONF_API_KEY] = api_key or self._pending_settings.get(CONF_API_KEY, "")
-            error = _validate_common_input(candidate)
-            if error:
-                errors["base"] = error
-            else:
-                self._pending_settings = candidate
-                return await self.async_step_init()
-        suggested = dict(self._pending_settings)
-        suggested.pop(CONF_API_KEY, None)
-        return self.async_show_form(
-            step_id="aisstream",
-            data_schema=self.add_suggested_values_to_schema(
-                _aisstream_schema(suggested), suggested
             ),
             errors=errors,
         )

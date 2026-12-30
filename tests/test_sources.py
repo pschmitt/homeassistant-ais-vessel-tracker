@@ -19,7 +19,6 @@ class SourceParserTest(unittest.TestCase):
     """Validate the source boundary and normalized fields."""
 
     def test_source_labels_are_human_readable(self):
-        self.assertEqual(sources.source_label("aisstream"), "AISStream")
         self.assertEqual(sources.source_label("local_mqtt"), "AIS-catcher")
         self.assertEqual(sources.source_label("aishub"), "AISHub")
         self.assertEqual(sources.source_label("future_source"), "future_source")
@@ -143,30 +142,6 @@ class SourceParserTest(unittest.TestCase):
         self.assertIsNotNone(observation)
         assert observation is not None
         self.assertIsNone(observation.vessel_name)
-
-    def test_aisstream_position_is_normalized(self) -> None:
-        observation = sources.parse_aisstream_message(
-            {
-                "MessageType": "PositionReport",
-                "MetaData": {"MMSI": 211234567, "ShipName": "TEST VESSEL"},
-                "Message": {
-                    "PositionReport": {
-                        "Latitude": 52.52,
-                        "Longitude": 13.31,
-                        "Sog": 8.4,
-                        "Cog": 127.2,
-                        "TrueHeading": 126,
-                        "NavigationalStatus": 0,
-                    }
-                },
-            }
-        )
-
-        self.assertIsNotNone(observation)
-        assert observation is not None
-        self.assertEqual(observation.source, "aisstream")
-        self.assertEqual(observation.vessel_class, "Class A")
-        self.assertEqual(observation.navigational_status, 0)
 
     def test_aishub_human_json_is_normalized(self) -> None:
         observations = sources.parse_aishub_response(

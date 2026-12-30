@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from math import cos, radians, sqrt
 from typing import Any
 
-from aiohttp import WSMsgType, WSServerHandshakeError
 from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
@@ -22,37 +20,28 @@ from .areas import area_bounding_box, area_id, area_zone_location, configured_ar
 from .const import (
     CONF_AISHUB_ENABLED,
     CONF_AISHUB_USERNAME,
-    CONF_AISSTREAM_ENABLED,
-    CONF_API_KEY,
     CONF_ENABLE_MAP_ENTITIES,
-    CONF_INCLUDE_CLASS_B,
     CONF_INCLUDE_NON_VESSEL_STATIONS,
     CONF_LOCAL_MQTT_ENABLED,
     CONF_LOCAL_MQTT_TOPIC,
     CONF_MAP_TIMEOUT_MINUTES,
     CONF_MAX_MAP_ENTITIES,
-    CONF_VESSEL_WATCHLIST,
     DOMAIN,
-    ISSUE_AIS_AUTHENTICATION,
-    ISSUE_AIS_CONNECTION,
     ISSUE_SOURCE_UNAVAILABLE,
 )
 from .sources import (
     SOURCE_AISHUB,
-    SOURCE_AISSTREAM,
     SOURCE_LOCAL_MQTT,
     AisObservation,
     aishub_empty_reply_is_bogus,
     aishub_error_message,
     parse_aiscatcher_message,
     parse_aishub_response,
-    parse_aisstream_message,
     response_excerpt,
     source_label,
 )
 
 _LOGGER = logging.getLogger(__name__)
-_AISSTREAM_URL = "wss://stream.aisstream.io/v0/stream"
 _AISHUB_URL = "https://data.aishub.net/ws.php"
 _AISHUB_POLL_INTERVAL = 65
 _MQTT_RETRY_INTERVAL = 30
@@ -60,20 +49,8 @@ _AISHUB_POSITION_AGE_MINUTES = 5
 # Keep the Home Assistant Store version stable. The payload format migration is
 # handled below so older installs do not require a Store migration callback.
 _STORE_VERSION = 1
-_RECONNECT_DELAY = 10
-# AISStream answers 429 when too many connections are opened with one key.
-# Retrying quickly only prolongs the ban, so back off much harder.
-_RATE_LIMIT_DELAY = 120
-_RATE_LIMIT_MAX_DELAY = 1800
-# How often stale map vessels are purged. Runs on its own timer rather than
-# as a side effect of the AISStream loop, so a stuck or disconnected
-# AISStream (or a deployment with it disabled entirely) doesn't also stop
-# map cleanup for the other sources.
+# How often stale map vessels are purged, whatever the sources are doing.
 _PURGE_INTERVAL = timedelta(seconds=60)
-# AISStream raises its own more specific authentication/connection repairs
-# (see _create_authentication_issue/_create_connection_issue below), so only
-# the other, optional sources get the generic "source unavailable" repair.
-_ISSUE_ELIGIBLE_SOURCES = frozenset({SOURCE_LOCAL_MQTT, SOURCE_AISHUB})
 # AISHub's rate limit is tracked server-side per account, not per running
 # task, and does not reset just because a config-entry reload tore down and
 # recreated the polling task. Track the last request per username at module
@@ -139,14 +116,6 @@ def _vessel_type(type_number: Any) -> str | None:
     return None
 
 
-def _retry_after(error: WSServerHandshakeError) -> int:
-    """Return the server's Retry-After in seconds, or 0 when absent/invalid."""
-    try:
-        return max(0, int((error.headers or {}).get("Retry-After", 0)))
-    except (TypeError, ValueError):
-        return 0
-
-
 class AisTrackerCoordinator:
     """Own AIS source connections and the current vessel data."""
 
@@ -161,8 +130,6 @@ class AisTrackerCoordinator:
         self.vessel_sightings: dict[str, list[dict[str, str]]] = {}
         self.vessels: dict[str, dict[str, Any]] = {}
         self._static_vessel_data: dict[str, dict[str, Any]] = {}
-        self.connection_status = "Disconnected"
-        self.connection_error: str | None = None
         self.source_status: dict[str, str] = {}
         self.source_errors: dict[str, str] = {}
         self.source_last_message: dict[str, str] = {}
@@ -174,7 +141,6 @@ class AisTrackerCoordinator:
         self._last_vessel_switch: dict[str, datetime] = {}
         self._listeners: list[Callable[[], None]] = []
         self._store = Store(hass, _STORE_VERSION, f"{DOMAIN}.last_passing_vessel_{entry_id}")
-        self._task: asyncio.Task[None] | None = None
         self._aishub_task: asyncio.Task[None] | None = None
         self._aishub_bogus_reply_logged = False
         self._mqtt_task: asyncio.Task[None] | None = None
@@ -197,24 +163,9 @@ class AisTrackerCoordinator:
         return bool(self.settings.get(CONF_ENABLE_MAP_ENTITIES, False))
 
     @property
-    def vessel_watchlist(self) -> list[str]:
-        """Return normalized MMSIs configured as a watchlist."""
-        raw = str(self.settings.get(CONF_VESSEL_WATCHLIST, ""))
-        return [
-            item.strip()
-            for item in raw.split(",")
-            if item.strip().isdigit() and len(item.strip()) == 9
-        ]
-
-    @property
     def max_map_entities(self) -> int:
         """Return the maximum number of active vessel entities to expose."""
         return max(0, int(self.settings.get(CONF_MAX_MAP_ENTITIES, 10)))
-
-    @property
-    def aisstream_enabled(self) -> bool:
-        """Return whether the AISStream source is enabled."""
-        return bool(self.settings.get(CONF_AISSTREAM_ENABLED, True))
 
     @property
     def local_mqtt_enabled(self) -> bool:
@@ -341,13 +292,6 @@ class AisTrackerCoordinator:
             )
         else:
             self._clear_source_issue(SOURCE_LOCAL_MQTT)
-        if self.aisstream_enabled and self.settings.get(CONF_API_KEY):
-            self._task = self.hass.async_create_background_task(
-                self._run(), name=f"{DOMAIN}_{self.entry_id}"
-            )
-        else:
-            self._clear_authentication_issue()
-            self._clear_connection_issue()
         if self.aishub_enabled and self.aishub_username:
             self._aishub_task = self.hass.async_create_background_task(
                 self._run_aishub(), name=f"{DOMAIN}_{self.entry_id}_aishub"
@@ -367,7 +311,7 @@ class AisTrackerCoordinator:
         """Stop all source connections."""
         self._stopping = True
         # Cancel the MQTT start first so it cannot subscribe after the unsub.
-        for task_name in ("_mqtt_task", "_task", "_aishub_task"):
+        for task_name in ("_mqtt_task", "_aishub_task"):
             task = getattr(self, task_name)
             if task is None:
                 continue
@@ -526,116 +470,6 @@ class AisTrackerCoordinator:
             max(box[1][0] for box in boxes),
             max(box[1][1] for box in boxes),
         )
-
-    async def _run(self) -> None:
-        """Maintain a reconnecting AISStream websocket."""
-        delay = _RECONNECT_DELAY
-        rate_limit_delay = _RATE_LIMIT_DELAY
-        while not self._stopping:
-            try:
-                await self._connect_once()
-                delay = _RECONNECT_DELAY
-                rate_limit_delay = _RATE_LIMIT_DELAY
-            except asyncio.CancelledError:
-                raise
-            except WSServerHandshakeError as error:
-                self.connection_error = str(error)
-                self._set_status("Disconnected", self.connection_error)
-                if error.status == 429:
-                    delay = max(rate_limit_delay, _retry_after(error))
-                    rate_limit_delay = min(rate_limit_delay * 2, _RATE_LIMIT_MAX_DELAY)
-                    _LOGGER.warning(
-                        "AISStream rate limit hit (429); retrying in %d seconds",
-                        delay,
-                    )
-                else:
-                    _LOGGER.warning("AIS Vessel Tracker connection failed: %s", error)
-            except Exception as error:  # noqa: BLE001
-                self.connection_error = str(error)
-                self._set_status("Disconnected", self.connection_error)
-                _LOGGER.warning("AIS Vessel Tracker connection failed: %s", error)
-            if not self._stopping:
-                await asyncio.sleep(delay)
-                delay = min(delay * 2, 120)
-
-    async def _connect_once(self) -> None:
-        """Connect once and process AISStream messages until disconnect."""
-        self._set_status("Connecting")
-        async with self.session.ws_connect(
-            _AISSTREAM_URL, heartbeat=30, receive_timeout=90, compress=15
-        ) as websocket:
-            subscription = {
-                "APIKey": self.settings[CONF_API_KEY],
-                "BoundingBoxes": [
-                    bounding_box
-                    for area in configured_areas(self.settings)
-                    if (bounding_box := area_bounding_box(self.hass, area)) is not None
-                ],
-                "FilterMessageTypes": ["PositionReport", "ShipStaticData"],
-            }
-            if self.settings.get(CONF_INCLUDE_CLASS_B, True):
-                subscription["FilterMessageTypes"].extend(
-                    ["StandardClassBPositionReport", "ExtendedClassBPositionReport"]
-                )
-            if self.vessel_watchlist:
-                subscription["FiltersShipMMSI"] = self.vessel_watchlist
-            await websocket.send_json(subscription)
-            confirmed = False
-            while not self._stopping:
-                try:
-                    message = await websocket.receive(timeout=60)
-                except TimeoutError:
-                    continue
-                if message.type in {WSMsgType.TEXT, WSMsgType.BINARY}:
-                    payload = (
-                        message.data
-                        if message.type == WSMsgType.TEXT
-                        else message.data.decode("utf-8")
-                    )
-                    parsed = json.loads(payload)
-                    confirmation = parsed.get("MessageType") == "SubscriptionConfirmation"
-                    # Vessel data proves a working subscription just as well.
-                    if not confirmed and (
-                        confirmation or parse_aisstream_message(parsed) is not None
-                    ):
-                        confirmed = True
-                        self.connection_error = None
-                        self._clear_authentication_issue()
-                        self._clear_connection_issue()
-                        self._set_status("Connected")
-                    if not confirmation:
-                        self._handle_message(parsed)
-                elif message.type in {
-                    WSMsgType.CLOSED,
-                    WSMsgType.CLOSING,
-                    WSMsgType.CLOSE,
-                    WSMsgType.ERROR,
-                }:
-                    if not confirmed and self.connection_status != "Authentication failed":
-                        self._create_connection_issue()
-                    raise ConnectionError(
-                        "AISStream websocket closed "
-                        f"(code={websocket.close_code}, exception={websocket.exception()})"
-                    )
-
-    def _handle_message(self, message: dict[str, Any]) -> None:
-        """Handle one AISStream message."""
-        if message.get("Type") == "Error":
-            error = str(message.get("Message", "AISStream returned an error"))
-            self.connection_error = error
-            self.source_errors[SOURCE_AISSTREAM] = error
-            if any(word in error.lower() for word in ("api key", "unauthor", "auth")):
-                self._create_authentication_issue()
-                self._set_status("Authentication failed", error)
-            else:
-                self._create_connection_issue()
-                self._notify()
-            _LOGGER.error("AISStream error: %s", error)
-            return
-
-        observation = parse_aisstream_message(message)
-        if observation is not None:
-            self._handle_observation(observation)
 
     def _handle_observation(self, observation: AisObservation) -> None:
         """Merge a normalized observation from any configured source."""
@@ -912,16 +746,6 @@ class AisTrackerCoordinator:
             listener()
 
     @callback
-    def _set_status(self, status: str, error: str | None = None) -> None:
-        self.connection_status = status
-        self.source_status[SOURCE_AISSTREAM] = status
-        if status == "Connected":
-            self.source_errors.pop(SOURCE_AISSTREAM, None)
-        elif error:
-            self.source_errors[SOURCE_AISSTREAM] = error
-        self._notify()
-
-    @callback
     def _set_source_status(self, source: str, status: str, error: str | None = None) -> None:
         """Update a source status and notify diagnostic entities."""
         self.source_status[source] = status
@@ -929,11 +753,10 @@ class AisTrackerCoordinator:
             self.source_errors[source] = error
         else:
             self.source_errors.pop(source, None)
-        if source in _ISSUE_ELIGIBLE_SOURCES:
-            if status == "Connected":
-                self._clear_source_issue(source)
-            elif status == "Unavailable":
-                self._create_source_issue(source, error)
+        if status == "Connected":
+            self._clear_source_issue(source)
+        elif status == "Unavailable":
+            self._create_source_issue(source, error)
         self._notify()
 
     def _create_source_issue(self, source: str, error: str | None) -> None:
@@ -959,37 +782,3 @@ class AisTrackerCoordinator:
         ir.async_delete_issue(
             self.hass, DOMAIN, f"{ISSUE_SOURCE_UNAVAILABLE}_{source}_{self.entry_id}"
         )
-
-    def _create_authentication_issue(self) -> None:
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            f"{ISSUE_AIS_AUTHENTICATION}_{self.entry_id}",
-            data={"entry_id": self.entry_id},
-            is_fixable=True,
-            is_persistent=True,
-            issue_domain=DOMAIN,
-            severity=ir.IssueSeverity.ERROR,
-            translation_key=ISSUE_AIS_AUTHENTICATION,
-        )
-
-    def _clear_authentication_issue(self) -> None:
-        ir.async_delete_issue(self.hass, DOMAIN, f"{ISSUE_AIS_AUTHENTICATION}_{self.entry_id}")
-
-    def _create_connection_issue(self) -> None:
-        """Create a repair when AISStream rejects the subscription."""
-        ir.async_create_issue(
-            self.hass,
-            DOMAIN,
-            f"{ISSUE_AIS_CONNECTION}_{self.entry_id}",
-            data={"entry_id": self.entry_id},
-            is_fixable=True,
-            is_persistent=True,
-            issue_domain=DOMAIN,
-            severity=ir.IssueSeverity.ERROR,
-            translation_key=ISSUE_AIS_CONNECTION,
-        )
-
-    def _clear_connection_issue(self) -> None:
-        """Clear the subscription repair after confirmation."""
-        ir.async_delete_issue(self.hass, DOMAIN, f"{ISSUE_AIS_CONNECTION}_{self.entry_id}")

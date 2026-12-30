@@ -56,6 +56,6 @@ class AisVesselTrackerEntity(Entity):
             manufacturer="AIS Vessel Tracker",
             model="AIS Vessel Tracker",
             configuration_url=(
-                entry.options.get(CONF_SEARXNG_URL) or entry.data.get(CONF_SEARXNG_URL)
+                entry.options.get(CONF_SEARXNG_URL) or entry.data.get(CONF_SEARXNG_URL) or None
             ),
         )

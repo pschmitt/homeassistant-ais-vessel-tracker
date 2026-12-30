@@ -11,11 +11,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import AisVesselTrackerConfigEntry
 from .entity import AisVesselTrackerEntity, remove_legacy_entities
-from .sources import SOURCE_AISHUB, SOURCE_AISSTREAM, SOURCE_LOCAL_MQTT, source_label
+from .sources import SOURCE_AISHUB, SOURCE_LOCAL_MQTT, source_label
 from .tracker import AisTrackerCoordinator
 
 _SOURCE_ENABLED = {
-    SOURCE_AISSTREAM: "aisstream_enabled",
     SOURCE_LOCAL_MQTT: "local_mqtt_enabled",
     SOURCE_AISHUB: "aishub_enabled",
 }
@@ -28,7 +27,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up one connectivity binary sensor per configured AIS source."""
     tracker = entry.runtime_data.tracker
-    remove_legacy_entities(hass, entry, {"ais_connection_status"})
+    remove_legacy_entities(hass, entry, {"ais_connection_status", "source_connection_aisstream"})
     async_add_entities(
         SourceConnectionSensor(entry, tracker, source)
         for source, attribute in _SOURCE_ENABLED.items()
@@ -80,8 +79,6 @@ class SourceConnectionSensor(AisVesselTrackerEntity, BinarySensorEntity):
             attributes["topic"] = self.coordinator.local_mqtt_topic
         elif self.source == SOURCE_AISHUB:
             attributes["poll_interval_seconds"] = self.coordinator.aishub_poll_interval_seconds
-        elif self.source == SOURCE_AISSTREAM and self.coordinator.vessel_watchlist:
-            attributes["vessel_watchlist"] = self.coordinator.vessel_watchlist
         return attributes
 
     async def async_added_to_hass(self) -> None:

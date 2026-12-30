@@ -146,7 +146,7 @@ def area_map_location(
 
 
 def area_bounding_box(hass: HomeAssistant, area: dict[str, Any]) -> list[list[float]] | None:
-    """Convert a circular HA zone into an AISStream square bounding box."""
+    """Convert a circular HA zone into a square bounding box."""
     location = area_map_location(hass, area)
     if location is None:
         return None

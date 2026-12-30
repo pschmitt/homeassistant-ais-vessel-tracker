@@ -2,9 +2,6 @@
 
 Configure one or more sources in the integration's config and options flows:
 
-- **AISStream:** Create an API key at [AISStream](https://aisstream.io). A
-  single WebSocket subscription covers all configured areas. AISStream
-  subscription failures and authentication errors create repair issues.
 - **AIS-catcher MQTT:** Enable Home Assistant's MQTT integration and publish
   `JSON_FULL` AIS-catcher messages to the configured topic (default
   `ais-catcher/ais`). `JSON_NMEA` alone does not contain decoded positions.
@@ -25,3 +22,7 @@ received the vessel. A local AIS-catcher receiver is needed for that claim.
 
 Per-source diagnostic binary sensors show connectivity, last message, errors
 and tracked vessel counts. Repairs clear when a failing source recovers.
+
+AISStream, a former source, closed at the end of 2026. Upgrading removes its
+settings, and the Class B and MMSI watchlist filters that only applied to it.
+A repair asks for another source if none is left.

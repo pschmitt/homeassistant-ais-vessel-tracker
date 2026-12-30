@@ -7,21 +7,19 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-SOURCE_AISSTREAM = "aisstream"
 SOURCE_LOCAL_MQTT = "local_mqtt"
 SOURCE_AISHUB = "aishub"
 
 SOURCE_LABELS = {
-    SOURCE_AISSTREAM: "AISStream",
     SOURCE_LOCAL_MQTT: "AIS-catcher",
     SOURCE_AISHUB: "AISHub",
 }
 
 # AIS message types that report a station or object rather than a vessel:
 # 4/11 base station (and its UTC/date response), 9 SAR aircraft, 21
-# aid-to-navigation. AISStream's own message-type filter already excludes
-# these; AIS-catcher's JSON_FULL feed does not, so they are dropped here by
-# default (see include_non_vessel_stations on parse_aiscatcher_message).
+# aid-to-navigation. AIS-catcher's JSON_FULL feed includes them; they are
+# dropped by default (see include_non_vessel_stations on
+# parse_aiscatcher_message).
 _NON_VESSEL_MESSAGE_TYPES = frozenset({4, 9, 11, 21})
 
 
@@ -103,46 +101,6 @@ def parse_aiscatcher_message(
         source_timestamp=_aiscatcher_timestamp(payload),
         raw_nmea=_nmea(payload.get("nmea")),
         static_data=static_data,
-    )
-
-
-def parse_aisstream_message(message: dict[str, Any]) -> AisObservation | None:
-    """Parse one AISStream message into the common observation model."""
-    metadata = message.get("MetaData") or {}
-    mmsi = _mmsi(metadata.get("MMSI"))
-    if mmsi is None:
-        return None
-
-    message_type = message.get("MessageType")
-    if message_type == "ShipStaticData":
-        static = (message.get("Message") or {}).get("ShipStaticData") or {}
-        return AisObservation(
-            source=SOURCE_AISSTREAM,
-            mmsi=mmsi,
-            vessel_name=_sanitize_vessel_name(metadata.get("ShipName")),
-            static_data=_static_data_from_aisstream(static),
-        )
-
-    report_types = {
-        "PositionReport": "Class A",
-        "StandardClassBPositionReport": "Class B",
-        "ExtendedClassBPositionReport": "Class B",
-    }
-    vessel_class = report_types.get(message_type)
-    if vessel_class is None:
-        return None
-    report = (message.get("Message") or {}).get(message_type) or {}
-    return AisObservation(
-        source=SOURCE_AISSTREAM,
-        mmsi=mmsi,
-        latitude=_float(report.get("Latitude")),
-        longitude=_float(report.get("Longitude")),
-        speed_knots=_float(report.get("Sog")),
-        course=_float(report.get("Cog")),
-        heading=_int(report.get("TrueHeading")),
-        vessel_name=_sanitize_vessel_name(metadata.get("ShipName")),
-        navigational_status=_int(report.get("NavigationalStatus")),
-        vessel_class=vessel_class,
     )
 
 
@@ -264,20 +222,6 @@ def _static_data_from_aishub(record: dict[str, Any]) -> dict[str, Any]:
         "call_sign": _text(record.get("CALLSIGN")),
         "imo_number": _text(record.get("IMO")),
         "vessel_length": _sum_dimensions(record.get("A"), record.get("B")),
-    }
-    return {key: value for key, value in values.items() if value is not None}
-
-
-def _static_data_from_aisstream(static: dict[str, Any]) -> dict[str, Any]:
-    """Extract optional static/voyage fields from AISStream output."""
-    dimensions = static.get("Dimension") or {}
-    values = {
-        "destination": _text(static.get("Destination")),
-        "eta": _eta(static.get("Eta")),
-        "vessel_type": _vessel_type(static.get("Type")),
-        "call_sign": _text(static.get("CallSign")),
-        "imo_number": _text(static.get("ImoNumber")),
-        "vessel_length": _sum_dimensions(dimensions.get("A"), dimensions.get("B")),
     }
     return {key: value for key, value in values.items() if value is not None}
 
@@ -411,18 +355,6 @@ def _nmea(value: Any) -> tuple[str, ...]:
     if not isinstance(value, list):
         return ()
     return tuple(item for item in value if isinstance(item, str))
-
-
-def _eta(value: Any) -> str | None:
-    if not isinstance(value, dict):
-        return None
-    month = _int(value.get("Month"))
-    day = _int(value.get("Day"))
-    if not month or not day:
-        return None
-    hour = _int(value.get("Hour")) or 0
-    minute = _int(value.get("Minute")) or 0
-    return f"{day:02d}/{month:02d} {hour:02d}:{minute:02d} UTC"
 
 
 def _sum_dimensions(first: Any, second: Any) -> int | None:

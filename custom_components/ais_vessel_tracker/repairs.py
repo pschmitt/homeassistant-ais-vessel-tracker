@@ -9,7 +9,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .config_flow import _clean_input, _data_schema, _validate_input
-from .const import CONF_API_KEY, CONF_AREA_COUNT, CONF_SEARXNG_PASSWORD
+from .const import CONF_AREA_COUNT, CONF_SEARXNG_PASSWORD
 
 
 class AisVesselTrackerRepairFlow(RepairsFlow):
@@ -36,8 +36,6 @@ class AisVesselTrackerRepairFlow(RepairsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input = _clean_input(user_input)
-            if not user_input.get(CONF_API_KEY):
-                user_input[CONF_API_KEY] = current.get(CONF_API_KEY, "")
             if not user_input.get(CONF_SEARXNG_PASSWORD):
                 user_input.pop(CONF_SEARXNG_PASSWORD, None)
                 if current.get(CONF_SEARXNG_PASSWORD):
@@ -53,7 +51,6 @@ class AisVesselTrackerRepairFlow(RepairsFlow):
                 return self.async_create_entry(data={})
 
         suggested = dict(current)
-        suggested.pop(CONF_API_KEY, None)
         suggested.pop(CONF_SEARXNG_PASSWORD, None)
         return self.async_show_form(
             step_id="configure",

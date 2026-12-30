@@ -1,7 +1,7 @@
 # Areas and entities
 
 Each named tracking area uses an existing Home Assistant `zone.*` entity.
-The integration reads its center and radius and rebuilds the AIS subscription
+The integration reads its center and radius and restarts the AIS sources
 when these change. Add or remove areas under **Configure → Manage tracking
 areas**. All areas share one set of source credentials. An optional extended
 map radius requests vessels farther out for map display without widening the
@@ -21,8 +21,7 @@ vessels. The default cap is ten; zero disables map sensors without removing
 area sensors. A map vessel expires after 30 minutes without reports by
 default; both its entity and registry entry are removed, and it can be
 recreated on the next sighting. Map sensors are not restored after a restart.
-The map timeout is configurable from five minutes to 24 hours. Class B
-filtering and an MMSI watchlist are also available in the integration options.
+The map timeout is configurable from five minutes to 24 hours.
 
 The last-vessel and map sensors include available picture and vessel-page
 attributes. See [Vessel photos](photos.md) for the image endpoint and cache.

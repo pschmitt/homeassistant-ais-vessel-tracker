@@ -8,7 +8,7 @@
 
 ## Features
 
-- **Multiple AIS sources:** Combine AISStream, AIS-catcher MQTT and AISHub observations by MMSI. See [AIS sources](docs/sources.md).
+- **Multiple AIS sources:** Combine AIS-catcher MQTT and AISHub observations by MMSI. See [AIS sources](docs/sources.md).
 - **Area tracking:** Count distinct vessels today and over the last hour, and retain the last passing vessel across restarts. See [Areas and entities](docs/areas-and-entities.md).
 - **Map entities:** Create a bounded number of temporary vessel sensors with configurable retention.
 - **Vessel photos:** Search public photo sources and cache the results for map and sensor images. See [Vessel photos](docs/photos.md).
@@ -25,7 +25,7 @@ copy `custom_components/ais_vessel_tracker/` into Home Assistant's
 ## Quick start
 
 1. Create a Home Assistant zone covering the water you want to monitor.
-2. Configure an [AISStream](https://aisstream.io) API key or an AIS-catcher MQTT feed. See [AIS sources](docs/sources.md).
+2. Set up an AIS-catcher MQTT feed or an AISHub account. See [AIS sources](docs/sources.md).
 3. Add **AIS Vessel Tracker** under **Settings → Devices & services → Add integration** and select the zone.
 4. Inspect the area's **Last Passing Vessel** sensor and sighting counters.
 

@@ -5,16 +5,12 @@
         "title": "AIS-Schiffsverfolgung",
         "description": "Verfolge Schiffe in einem oder mehreren Gebieten und suche optional über SearXNG nach Fotos.",
         "data": {
-          "aisstream_enabled": "AISStream-Quelle aktivieren",
-          "api_key": "AISStream-API-Schlüssel",
           "local_mqtt_enabled": "Lokale AIS-catcher-MQTT-Quelle aktivieren",
           "local_mqtt_topic": "AIS-catcher-MQTT-Thema",
           "include_non_vessel_stations": "Basisstationen, Navigationshilfen und SAR-Flugzeuge einschließen",
           "aishub_enabled": "AISHub-Quelle aktivieren",
           "aishub_username": "AISHub-Benutzername/API-Schlüssel",
           "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-          "include_class_b": "Class-B-Transponder einschließen",
-          "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
           "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
           "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
           "searxng_url": "SearXNG-URL (optional)",
@@ -23,8 +19,7 @@
           "area_count": "Anzahl der Verfolgungsgebiete"
         },
         "error": {
-          "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
-          "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
+          "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub.",
           "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
           "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
           "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein.",
@@ -59,7 +54,6 @@
         "description": "Wähle gemeinsame Einstellungen oder verwalte die Verfolgungsgebiete.",
         "menu_options": {
           "general": "Allgemeine Einstellungen",
-          "aisstream": "AISStream-Quelle",
           "local_mqtt": "Lokale AIS-catcher-MQTT-Quelle",
           "aishub": "AISHub-Quelle",
           "areas": "Verfolgungsgebiete verwalten",
@@ -71,8 +65,6 @@
         "description": "Einstellungen, die für alle Verfolgungsgebiete gelten.",
         "data": {
           "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-          "include_class_b": "Class-B-Transponder einschließen",
-          "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
           "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
           "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
           "searxng_url": "SearXNG-URL (optional)",
@@ -80,23 +72,10 @@
           "searxng_password": "HTTP-Basic-Auth-Passwort für SearXNG (leer lassen, um es beizubehalten)"
         },
         "error": {
-          "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
-          "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
+          "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub.",
           "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
           "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
           "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein."
-        }
-      },
-      "aisstream": {
-        "title": "AISStream-Quelle",
-        "description": "Verwende den AISStream-Cloud-Feed als AIS-Datenquelle.",
-        "data": {
-          "aisstream_enabled": "AISStream-Quelle aktivieren",
-          "api_key": "AISStream-API-Schlüssel (leer lassen, um ihn beizubehalten)"
-        },
-        "error": {
-          "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
-          "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub."
         }
       },
       "local_mqtt": {
@@ -112,7 +91,7 @@
         },
         "error": {
           "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
-          "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub."
+          "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub."
         }
       },
       "aishub": {
@@ -124,7 +103,7 @@
         },
         "error": {
           "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
-          "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub."
+          "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub."
         }
       },
       "areas": {
@@ -165,33 +144,37 @@
   },
   "entity": {
     "sensor": {
-      "last_passing_vessel": {"name": "Zuletzt vorbeigefahrenes Schiff"},
-      "vessels_today": {"name": "Schiffe heute"},
-      "vessels_this_hour": {"name": "Schiffe in der letzten Stunde"}
+      "last_passing_vessel": {
+        "name": "Zuletzt vorbeigefahrenes Schiff"
+      },
+      "vessels_today": {
+        "name": "Schiffe heute"
+      },
+      "vessels_this_hour": {
+        "name": "Schiffe in der letzten Stunde"
+      }
     },
     "event": {
-      "last_vessel_updated": {"name": "Letzte Schiffsaktualisierung"}
+      "last_vessel_updated": {
+        "name": "Letzte Schiffsaktualisierung"
+      }
     }
   },
   "issues": {
-    "ais_authentication": {
-      "title": "AISStream-Authentifizierung fehlgeschlagen",
+    "no_sources": {
+      "title": "AIS-Schiffsverfolgung hat keine AIS-Quelle",
       "fix_flow": {
         "step": {
           "configure": {
-            "title": "AIS-Schiffsverfolgungs-Zugangsdaten korrigieren",
-            "description": "Gib einen gültigen AISStream-API-Schlüssel ein und prüfe die Verfolgungseinstellungen.",
+            "title": "AIS-Quelle auswählen",
+            "description": "AISStream wurde Ende 2026 eingestellt und wird nicht mehr unterstützt. Aktiviere lokales AIS-catcher-MQTT oder AISHub, um weiter Schiffe zu verfolgen.",
             "data": {
               "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-              "include_class_b": "Class-B-Transponder einschließen",
-              "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
               "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
               "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
               "searxng_url": "SearXNG-URL (optional)",
               "searxng_username": "HTTP-Basic-Auth-Benutzername für SearXNG (optional)",
               "searxng_password": "HTTP-Basic-Auth-Passwort für SearXNG (optional)",
-              "aisstream_enabled": "AISStream-Quelle aktivieren",
-              "api_key": "AISStream-API-Schlüssel",
               "local_mqtt_enabled": "Lokale AIS-catcher-MQTT-Quelle aktivieren",
               "local_mqtt_topic": "AIS-catcher-MQTT-Thema",
               "include_non_vessel_stations": "Basisstationen, Navigationshilfen und SAR-Flugzeuge einschließen",
@@ -199,51 +182,16 @@
               "aishub_username": "AISHub-Benutzername/API-Schlüssel"
             },
             "error": {
-              "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
-              "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
+              "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub.",
               "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
               "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
               "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein."
             }
           }
         },
-        "abort": {"entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."}
-      }
-    },
-    "ais_connection": {
-      "title": "Die AISStream-Verbindung konnte nicht hergestellt werden",
-      "fix_flow": {
-        "step": {
-          "configure": {
-            "title": "AIS-Schiffsverfolgungs-Verbindung korrigieren",
-            "description": "Prüfe den AISStream-API-Schlüssel und die Verfolgungseinstellungen und versuche es erneut.",
-            "data": {
-              "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-              "include_class_b": "Class-B-Transponder einschließen",
-              "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
-              "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
-              "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
-              "searxng_url": "SearXNG-URL (optional)",
-              "searxng_username": "HTTP-Basic-Auth-Benutzername für SearXNG (optional)",
-              "searxng_password": "HTTP-Basic-Auth-Passwort für SearXNG (optional)",
-              "aisstream_enabled": "AISStream-Quelle aktivieren",
-              "api_key": "AISStream-API-Schlüssel",
-              "local_mqtt_enabled": "Lokale AIS-catcher-MQTT-Quelle aktivieren",
-              "local_mqtt_topic": "AIS-catcher-MQTT-Thema",
-              "include_non_vessel_stations": "Basisstationen, Navigationshilfen und SAR-Flugzeuge einschließen",
-              "aishub_enabled": "AISHub-Quelle aktivieren",
-              "aishub_username": "AISHub-Benutzername/API-Schlüssel"
-            },
-            "error": {
-              "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
-              "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
-              "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
-              "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
-              "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein."
-            }
-          }
-        },
-        "abort": {"entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."}
+        "abort": {
+          "entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."
+        }
       }
     },
     "source_unavailable": {
@@ -255,15 +203,11 @@
             "description": "{source} meldet: {error}. Prüfe die Einstellungen und versuche es erneut.",
             "data": {
               "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-              "include_class_b": "Class-B-Transponder einschließen",
-              "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
               "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
               "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
               "searxng_url": "SearXNG-URL (optional)",
               "searxng_username": "HTTP-Basic-Auth-Benutzername für SearXNG (optional)",
               "searxng_password": "HTTP-Basic-Auth-Passwort für SearXNG (optional)",
-              "aisstream_enabled": "AISStream-Quelle aktivieren",
-              "api_key": "AISStream-API-Schlüssel",
               "local_mqtt_enabled": "Lokale AIS-catcher-MQTT-Quelle aktivieren",
               "local_mqtt_topic": "AIS-catcher-MQTT-Thema",
               "include_non_vessel_stations": "Basisstationen, Navigationshilfen und SAR-Flugzeuge einschließen",
@@ -271,15 +215,16 @@
               "aishub_username": "AISHub-Benutzername/API-Schlüssel"
             },
             "error": {
-              "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
-              "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
+              "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub.",
               "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
               "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
               "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein."
             }
           }
         },
-        "abort": {"entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."}
+        "abort": {
+          "entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."
+        }
       }
     },
     "invalid_searxng_url": {
@@ -291,15 +236,11 @@
             "description": "Gib eine gültige SearXNG-URL ein oder lasse das Feld leer, um die Fotosuche zu deaktivieren.",
             "data": {
               "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-              "include_class_b": "Class-B-Transponder einschließen",
-              "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
               "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
               "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
               "searxng_url": "SearXNG-URL (optional)",
               "searxng_username": "HTTP-Basic-Auth-Benutzername für SearXNG (optional)",
               "searxng_password": "HTTP-Basic-Auth-Passwort für SearXNG (optional)",
-              "aisstream_enabled": "AISStream-Quelle aktivieren",
-              "api_key": "AISStream-API-Schlüssel",
               "local_mqtt_enabled": "Lokale AIS-catcher-MQTT-Quelle aktivieren",
               "local_mqtt_topic": "AIS-catcher-MQTT-Thema",
               "include_non_vessel_stations": "Basisstationen, Navigationshilfen und SAR-Flugzeuge einschließen",
@@ -307,15 +248,16 @@
               "aishub_username": "AISHub-Benutzername/API-Schlüssel"
             },
             "error": {
-              "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
-              "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
+              "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub.",
               "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
               "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
               "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein."
             }
           }
         },
-        "abort": {"entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."}
+        "abort": {
+          "entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."
+        }
       }
     },
     "searxng_authentication": {
@@ -327,15 +269,11 @@
             "description": "Prüfe die HTTP-Basic-Auth-Zugangsdaten für SearXNG oder lasse die URL leer, um die Fotosuche zu deaktivieren.",
             "data": {
               "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-              "include_class_b": "Class-B-Transponder einschließen",
-              "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
               "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
               "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
               "searxng_url": "SearXNG-URL (optional)",
               "searxng_username": "HTTP-Basic-Auth-Benutzername für SearXNG (optional)",
               "searxng_password": "HTTP-Basic-Auth-Passwort für SearXNG (optional)",
-              "aisstream_enabled": "AISStream-Quelle aktivieren",
-              "api_key": "AISStream-API-Schlüssel",
               "local_mqtt_enabled": "Lokale AIS-catcher-MQTT-Quelle aktivieren",
               "local_mqtt_topic": "AIS-catcher-MQTT-Thema",
               "include_non_vessel_stations": "Basisstationen, Navigationshilfen und SAR-Flugzeuge einschließen",
@@ -343,15 +281,16 @@
               "aishub_username": "AISHub-Benutzername/API-Schlüssel"
             },
             "error": {
-              "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
-              "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
+              "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub.",
               "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
               "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
               "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein."
             }
           }
         },
-        "abort": {"entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."}
+        "abort": {
+          "entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."
+        }
       }
     },
     "searxng_endpoint": {
@@ -363,15 +302,11 @@
             "description": "Prüfe die SearXNG-URL oder lasse sie leer, um die Fotosuche zu deaktivieren.",
             "data": {
               "enable_map_entities": "Schiffs-Entitäten für die Karte erstellen",
-              "include_class_b": "Class-B-Transponder einschließen",
-              "vessel_watchlist": "MMSI-Beobachtungsliste (optional, kommagetrennt)",
               "map_timeout_minutes": "Timeout für Kartenschiffe (Minuten)",
               "max_map_entities": "Maximale Anzahl aktiver Schiffs-Entitäten",
               "searxng_url": "SearXNG-URL (optional)",
               "searxng_username": "HTTP-Basic-Auth-Benutzername für SearXNG (optional)",
               "searxng_password": "HTTP-Basic-Auth-Passwort für SearXNG (optional)",
-              "aisstream_enabled": "AISStream-Quelle aktivieren",
-              "api_key": "AISStream-API-Schlüssel",
               "local_mqtt_enabled": "Lokale AIS-catcher-MQTT-Quelle aktivieren",
               "local_mqtt_topic": "AIS-catcher-MQTT-Thema",
               "include_non_vessel_stations": "Basisstationen, Navigationshilfen und SAR-Flugzeuge einschließen",
@@ -379,15 +314,16 @@
               "aishub_username": "AISHub-Benutzername/API-Schlüssel"
             },
             "error": {
-              "no_sources": "Aktiviere AISStream, lokales AIS-catcher-MQTT oder AISHub.",
-              "invalid_api_key": "Gib einen AISStream-API-Schlüssel ein.",
+              "no_sources": "Aktiviere lokales AIS-catcher-MQTT oder AISHub.",
               "invalid_mqtt_topic": "Gib ein gültiges MQTT-Abonnementthema ein.",
               "invalid_aishub_credentials": "Gib bei aktivierter Quelle einen AISHub-Benutzernamen/API-Schlüssel ein.",
               "invalid_url": "Gib eine gültige HTTP- oder HTTPS-URL ein."
             }
           }
         },
-        "abort": {"entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."}
+        "abort": {
+          "entry_not_found": "Der Eintrag für die AIS-Schiffsverfolgung existiert nicht mehr."
+        }
       }
     }
   }

@@ -20,9 +20,11 @@ from homeassistant.helpers.issue_registry import IssueSeverity
 from .areas import area_id, area_name, configured_areas
 from .const import (
     ATTR_MMSI,
+    CONF_AISHUB_ENABLED,
     CONF_AREAS,
     CONF_LATITUDE_NORTH,
     CONF_LATITUDE_SOUTH,
+    CONF_LOCAL_MQTT_ENABLED,
     CONF_LONGITUDE_EAST,
     CONF_LONGITUDE_WEST,
     CONF_SEARXNG_PASSWORD,
@@ -31,6 +33,7 @@ from .const import (
     CONF_ZONE_ENTITY,
     CONF_ZONE_RADIUS,
     DOMAIN,
+    ISSUE_NO_SOURCES,
 )
 from .coordinator import VesselPhotoCoordinator
 from .services import async_setup_services
@@ -82,7 +85,7 @@ def _platforms_for_entry(entry: AisVesselTrackerConfigEntry) -> list[str]:
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: AisVesselTrackerConfigEntry) -> bool:
-    """Migrate legacy single-area entries to the multi-area format."""
+    """Migrate entries of older versions."""
     if entry.version < 3:
         settings = {**entry.data, **entry.options}
         data = dict(entry.data)
@@ -110,6 +113,23 @@ async def async_migrate_entry(hass: HomeAssistant, entry: AisVesselTrackerConfig
         if CONF_AREAS in options:
             options[CONF_AREAS] = [dict(area) for area in data_areas]
         hass.config_entries.async_update_entry(entry, data=data, options=options, version=4)
+    if entry.version < 5:
+        # AISStream closed at the end of 2026; Class B and the MMSI watchlist
+        # were filters of its subscription only.
+        removed = {
+            "aisstream_enabled",
+            "api_key",
+            "include_class_b",
+            "vessel_watchlist",
+        }
+        hass.config_entries.async_update_entry(
+            entry,
+            data={key: value for key, value in entry.data.items() if key not in removed},
+            options={key: value for key, value in entry.options.items() if key not in removed},
+            version=5,
+        )
+        for issue in ("ais_authentication", "ais_connection"):
+            ir.async_delete_issue(hass, DOMAIN, f"{issue}_{entry.entry_id}")
     return True
 
 
@@ -138,6 +158,23 @@ def _update_config_issues(
             issue_domain=DOMAIN,
             severity=IssueSeverity.ERROR,
             translation_key="invalid_searxng_url",
+        )
+
+    sources_issue_id = f"{ISSUE_NO_SOURCES}_{entry.entry_id}"
+    if settings.get(CONF_LOCAL_MQTT_ENABLED) or settings.get(CONF_AISHUB_ENABLED):
+        ir.async_delete_issue(hass, DOMAIN, sources_issue_id)
+    else:
+        # An entry that only used AISStream has no source left.
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            sources_issue_id,
+            data={"entry_id": entry.entry_id},
+            is_fixable=True,
+            is_persistent=True,
+            issue_domain=DOMAIN,
+            severity=IssueSeverity.ERROR,
+            translation_key=ISSUE_NO_SOURCES,
         )
 
 
