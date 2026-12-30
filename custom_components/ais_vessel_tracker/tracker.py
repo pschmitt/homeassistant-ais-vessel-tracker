@@ -55,6 +55,7 @@ _LOGGER = logging.getLogger(__name__)
 _AISSTREAM_URL = "wss://stream.aisstream.io/v0/stream"
 _AISHUB_URL = "https://data.aishub.net/ws.php"
 _AISHUB_POLL_INTERVAL = 65
+_MQTT_RETRY_INTERVAL = 30
 _AISHUB_POSITION_AGE_MINUTES = 5
 # Keep the Home Assistant Store version stable. The payload format migration is
 # handled below so older installs do not require a Store migration callback.
@@ -338,14 +339,21 @@ class AisTrackerCoordinator:
             self._mqtt_task = self.hass.async_create_background_task(
                 self._async_start_mqtt(), name=f"{DOMAIN}_{self.entry_id}_mqtt"
             )
+        else:
+            self._clear_source_issue(SOURCE_LOCAL_MQTT)
         if self.aisstream_enabled and self.settings.get(CONF_API_KEY):
             self._task = self.hass.async_create_background_task(
                 self._run(), name=f"{DOMAIN}_{self.entry_id}"
             )
+        else:
+            self._clear_authentication_issue()
+            self._clear_connection_issue()
         if self.aishub_enabled and self.aishub_username:
             self._aishub_task = self.hass.async_create_background_task(
                 self._run_aishub(), name=f"{DOMAIN}_{self.entry_id}_aishub"
             )
+        else:
+            self._clear_source_issue(SOURCE_AISHUB)
         self._purge_unsub = async_track_time_interval(
             self.hass, self._handle_purge_interval, _PURGE_INTERVAL
         )
@@ -377,26 +385,41 @@ class AisTrackerCoordinator:
             self._purge_unsub = None
 
     async def _async_start_mqtt(self) -> None:
-        """Subscribe to the local AIS-catcher MQTT output."""
+        """Subscribe to the local AIS-catcher MQTT output, retrying until it works.
+
+        Once subscribed, Home Assistant's MQTT client renews the subscription
+        itself after a lost broker connection.
+        """
         self.source_status[SOURCE_LOCAL_MQTT] = "Connecting"
-        try:
-            available = await asyncio.wait_for(
-                mqtt.async_wait_for_mqtt_client(self.hass), timeout=30
-            )
-            if not available:
-                raise RuntimeError("the Home Assistant MQTT client is unavailable")
-            self._mqtt_unsub = await mqtt.async_subscribe(
-                self.hass,
-                self.local_mqtt_topic,
-                self._mqtt_message_received,
-                qos=0,
-            )
-        except Exception as error:  # noqa: BLE001
-            self._set_source_status(SOURCE_LOCAL_MQTT, "Unavailable", str(error))
-            _LOGGER.warning("Local AIS-catcher MQTT source unavailable: %s", error)
+        last_error: str | None = None
+        while not self._stopping:
+            try:
+                available = await asyncio.wait_for(
+                    mqtt.async_wait_for_mqtt_client(self.hass), timeout=30
+                )
+                if not available:
+                    raise RuntimeError("the Home Assistant MQTT client is unavailable")
+                self._mqtt_unsub = await mqtt.async_subscribe(
+                    self.hass,
+                    self.local_mqtt_topic,
+                    self._mqtt_message_received,
+                    qos=0,
+                )
+            except Exception as error:  # noqa: BLE001
+                message = str(error) or type(error).__name__
+                self._set_source_status(SOURCE_LOCAL_MQTT, "Unavailable", message)
+                if message != last_error:
+                    _LOGGER.warning(
+                        "Local AIS-catcher MQTT source unavailable, retrying every %d seconds: %s",
+                        _MQTT_RETRY_INTERVAL,
+                        message,
+                    )
+                last_error = message
+                await asyncio.sleep(_MQTT_RETRY_INTERVAL)
+                continue
+            self._set_source_status(SOURCE_LOCAL_MQTT, "Connected")
+            _LOGGER.info("Subscribed to local AIS-catcher MQTT topic %s", self.local_mqtt_topic)
             return
-        self._set_source_status(SOURCE_LOCAL_MQTT, "Connected")
-        _LOGGER.info("Subscribed to local AIS-catcher MQTT topic %s", self.local_mqtt_topic)
 
     @callback
     def _mqtt_message_received(self, message: Any) -> None:
@@ -422,7 +445,7 @@ class AisTrackerCoordinator:
             except asyncio.CancelledError:
                 raise
             except Exception as error:  # noqa: BLE001
-                message = str(error)
+                message = str(error) or type(error).__name__
                 self._set_source_status(SOURCE_AISHUB, "Unavailable", message)
                 _LOGGER.warning("AISHub source unavailable: %s", message)
             await asyncio.sleep(_AISHUB_POLL_INTERVAL)
@@ -570,13 +593,17 @@ class AisTrackerCoordinator:
                         else message.data.decode("utf-8")
                     )
                     parsed = json.loads(payload)
-                    if parsed.get("MessageType") == "SubscriptionConfirmation":
+                    confirmation = parsed.get("MessageType") == "SubscriptionConfirmation"
+                    # Vessel data proves a working subscription just as well.
+                    if not confirmed and (
+                        confirmation or parse_aisstream_message(parsed) is not None
+                    ):
                         confirmed = True
                         self.connection_error = None
                         self._clear_authentication_issue()
                         self._clear_connection_issue()
                         self._set_status("Connected")
-                    else:
+                    if not confirmation:
                         self._handle_message(parsed)
                 elif message.type in {
                     WSMsgType.CLOSED,
