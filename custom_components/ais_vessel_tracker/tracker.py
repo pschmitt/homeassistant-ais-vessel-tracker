@@ -42,9 +42,12 @@ from .sources import (
     SOURCE_AISSTREAM,
     SOURCE_LOCAL_MQTT,
     AisObservation,
+    aishub_empty_reply_is_bogus,
+    aishub_error_message,
     parse_aiscatcher_message,
     parse_aishub_response,
     parse_aisstream_message,
+    response_excerpt,
     source_label,
 )
 
@@ -172,6 +175,7 @@ class AisTrackerCoordinator:
         self._store = Store(hass, _STORE_VERSION, f"{DOMAIN}.last_passing_vessel_{entry_id}")
         self._task: asyncio.Task[None] | None = None
         self._aishub_task: asyncio.Task[None] | None = None
+        self._aishub_bogus_reply_logged = False
         self._mqtt_task: asyncio.Task[None] | None = None
         self._mqtt_unsub: Callable[[], None] | None = None
         self._purge_unsub: Callable[[], None] | None = None
@@ -460,11 +464,29 @@ class AisTrackerCoordinator:
         async with self.session.get(_AISHUB_URL, params=params, timeout=30) as response:
             if response.status != 200:
                 raise RuntimeError(f"HTTP {response.status}")
-            payload = await response.text()
-        observations = parse_aishub_response(payload)
+            text = await response.text()
+        observations = parse_aishub_response(text)
         if observations is None:
-            raise RuntimeError("invalid or rejected API response")
+            if reason := aishub_error_message(text):
+                raise RuntimeError(
+                    f"request rejected: {response_excerpt(reason, self.aishub_username)}"
+                )
+            raise RuntimeError(f"invalid response: {response_excerpt(text, self.aishub_username)}")
+        self._log_bogus_aishub_reply(text)
         return observations
+
+    def _log_bogus_aishub_reply(self, text: str) -> None:
+        """Log a malformed "no vessels" reply: one warning until a clean reply comes."""
+        if not aishub_empty_reply_is_bogus(text):
+            self._aishub_bogus_reply_logged = False
+            return
+        level = logging.DEBUG if self._aishub_bogus_reply_logged else logging.WARNING
+        self._aishub_bogus_reply_logged = True
+        _LOGGER.log(
+            level,
+            "AISHub reports no vessels, but its reply is malformed; reading it as empty: %s",
+            response_excerpt(text, self.aishub_username),
+        )
 
     def _aishub_bounding_box(self) -> tuple[float, float, float, float] | None:
         """Return one bounding box covering all configured tracking areas."""

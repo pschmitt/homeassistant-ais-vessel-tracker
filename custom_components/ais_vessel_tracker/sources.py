@@ -225,6 +225,36 @@ def _static_data_from_aiscatcher(payload: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in values.items() if value is not None}
 
 
+def aishub_error_message(text: str) -> str | None:
+    """Return the reason AISHub gives for rejecting a request, if there is one."""
+    header = _aishub_header(text)
+    if header is None or header.get("ERROR") is not True:
+        return None
+    return _text(header.get("ERROR_MESSAGE"))
+
+
+def aishub_empty_reply_is_bogus(text: str) -> bool:
+    """Return whether a reply that announces no vessels has something else in it."""
+    header = _aishub_header(text)
+    if header is None or header.get("RECORDS") != 0:
+        return False
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return True
+    return any(payload[1:])
+
+
+def response_excerpt(text: str, secret: str = "", limit: int = 300) -> str:
+    """Return the start of a response on one line, without the account's credential."""
+    if secret:
+        text = text.replace(secret, "REDACTED")
+    text = " ".join(text.split())
+    if not text:
+        return "(empty)"
+    return text if len(text) <= limit else f"{text[:limit]}..."
+
+
 def _static_data_from_aishub(record: dict[str, Any]) -> dict[str, Any]:
     """Extract optional static/voyage fields from an AISHub record."""
     values = {

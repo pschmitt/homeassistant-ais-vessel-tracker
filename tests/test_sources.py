@@ -240,6 +240,33 @@ class SourceParserTest(unittest.TestCase):
             with self.subTest(body=body):
                 self.assertIsNone(sources.parse_aishub_response(body))
 
+    def test_aishub_bogus_empty_replies_are_recognized(self) -> None:
+        header = '{"ERROR":false,"RECORDS":0}'
+        for body, bogus in (
+            (f'[{header},[,{{"MMSI":312010443}}]]', True),
+            (f'[{header},[{{"MMSI":312010443}}]]', True),
+            (f"[{header},[]]", False),
+            (f"[{header}]", False),
+            ('[{"ERROR":false,"RECORDS":1},[{"MMSI":211234567}]]', False),
+        ):
+            with self.subTest(body=body):
+                self.assertIs(sources.aishub_empty_reply_is_bogus(body), bogus)
+
+    def test_aishub_rejection_reason_is_read(self) -> None:
+        self.assertEqual(
+            sources.aishub_error_message(
+                '[{"ERROR":true,"ERROR_MESSAGE":"Too frequent requests!"}]'
+            ),
+            "Too frequent requests!",
+        )
+        self.assertIsNone(sources.aishub_error_message('[{"ERROR":false,"RECORDS":0}]'))
+        self.assertIsNone(sources.aishub_error_message("<html></html>"))
+
+    def test_response_excerpt_is_short_and_without_the_credential(self) -> None:
+        excerpt = sources.response_excerpt("user\n AH_1_X  " + "x" * 400, "AH_1_X", limit=20)
+        self.assertEqual(excerpt, "user REDACTED xxxxxx...")
+        self.assertEqual(sources.response_excerpt("  "), "(empty)")
+
 
 if __name__ == "__main__":
     unittest.main()
